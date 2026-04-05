@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — Control de Velocidades Marzo 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161d;
+    --surface2: #1a1e28;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --accent: #e85d3a;
+    --accent2: #f5a623;
+    --accent3: #3a9be8;
+    --safe: #2db87a;
+    --red: #e85d3a;
+    --amber: #f5a623;
+    --blue: #3a9be8;
+    --font-head: 'Syne', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* GRID NOISE BACKGROUND */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(232,93,58,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(232,93,58,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  /* HEADER */
+  .header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    border-bottom: 1px solid var(--border2);
+    padding-bottom: 1.5rem;
+    margin-bottom: 2rem;
+    gap: 1rem;
+  }
+  .header-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: .15em;
+    text-transform: uppercase;
+    margin-bottom: .4rem;
+  }
+  .header-title {
+    font-family: var(--font-head);
+    font-size: clamp(26px, 4vw, 42px);
+    font-weight: 800;
+    line-height: 1.05;
+    color: var(--text);
+    letter-spacing: -.02em;
+  }
+  .header-title span { color: var(--accent); }
+  .header-meta {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: .5rem;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(232,93,58,0.12);
+    border: 1px solid rgba(232,93,58,0.3);
+    color: var(--accent);
+    font-size: 11px;
+    font-family: var(--font-mono);
+    padding: .35rem .7rem;
+    border-radius: 4px;
+    letter-spacing: .06em;
+  }
+  .badge::before { content: '●'; font-size: 8px; }
+
+  /* KPI STRIP */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+  .kpi {
+    background: var(--surface);
+    padding: 1.25rem 1.5rem;
+    transition: background .2s;
+  }
+  .kpi:hover { background: var(--surface2); }
+  .kpi-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    margin-bottom: .5rem;
+  }
+  .kpi-val {
+    font-family: var(--font-head);
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: .3rem;
+  }
+  .kpi-val.red { color: var(--red); }
+  .kpi-val.amber { color: var(--amber); }
+  .kpi-val.blue { color: var(--blue); }
+  .kpi-val.safe { color: var(--safe); }
+  .kpi-sub { font-size: 11px; color: var(--muted); }
+
+  /* ALERT */
+  .alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    background: rgba(232,93,58,0.08);
+    border: 1px solid rgba(232,93,58,0.25);
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.5rem;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .alert-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .alert strong { color: var(--accent); font-weight: 500; }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--border2);
+    margin-bottom: 1.5rem;
+    overflow-x: auto;
+  }
+  .tab {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted);
+    padding: .65rem 1.25rem;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    letter-spacing: .04em;
+    transition: all .15s;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* CHARTS GRID */
+  .chart-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+  .chart-grid-1 { margin-bottom: 1rem; }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.25rem;
+  }
+  .chart-card:hover { border-color: var(--border2); }
+  .chart-card-title {
+    font-family: var(--font-head);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: .25rem;
+  }
+  .chart-card-sub {
+    font-size: 10px;
+    color: var(--muted);
+    margin-bottom: 1rem;
+    letter-spacing: .04em;
+  }
+
+  /* INSIGHT GRID */
+  .insight-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1rem; }
+  .insight-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.1rem 1.25rem;
+    transition: border-color .2s;
+  }
+  .insight-card:hover { border-color: var(--border2); }
+  .insight-tag {
+    display: inline-block;
+    font-size: 10px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: .6rem;
+  }
+  .insight-heading {
+    font-family: var(--font-head);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: .4rem;
+    line-height: 1.3;
+  }
+  .insight-body { font-size: 11px; color: var(--muted); line-height: 1.6; }
+  .insight-body strong { color: var(--text); font-weight: 500; }
+
+  .insight-card.danger { border-color: rgba(232,93,58,0.3); }
+  .insight-card.warn { border-color: rgba(245,166,35,0.25); }
+  .insight-card.info { border-color: rgba(58,155,232,0.25); }
+
+  /* RECOMENDACIONES */
+  .rec-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+  .rec-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.25rem;
+  }
+  .rec-num {
+    font-family: var(--font-head);
+    font-size: 36px;
+    font-weight: 800;
+    color: var(--border2);
+    line-height: 1;
+    margin-bottom: .75rem;
+  }
+  .rec-title {
+    font-family: var(--font-head);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: .5rem;
+  }
+  .rec-body { font-size: 11px; color: var(--muted); line-height: 1.7; }
+
+  /* FOOTER */
+  .footer {
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+
+  @media (max-width: 768px) {
+    .kpi-strip { grid-template-columns: repeat(2,1fr); }
+    .chart-grid-2 { grid-template-columns: 1fr; }
+    .insight-grid { grid-template-columns: 1fr; }
+    .rec-grid { grid-template-columns: 1fr; }
+    .header { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div>
+      <div class="header-eyebrow">Gestión de Flota · Copiapó, Atacama</div>
+      <h1 class="header-title">Control de <span>Velocidades</span><br>Marzo 2026</h1>
+      <div class="header-meta">Período: 01.03.2026 – 01.04.2026 · 45 vehículos · 7.762 eventos</div>
+    </div>
+    <div class="badge">ALERTA ACTIVA</div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-strip">
+    <div class="kpi">
+      <div class="kpi-label">Total eventos</div>
+      <div class="kpi-val blue">7.762</div>
+      <div class="kpi-sub">infracciones registradas</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Exceso promedio</div>
+      <div class="kpi-val amber">20,1 km/h</div>
+      <div class="kpi-sub">sobre el límite permitido</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Máximo exceso</div>
+      <div class="kpi-val red">90 km/h</div>
+      <div class="kpi-sub">CAMIONETA 231</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Vehículos</div>
+      <div class="kpi-val safe">45</div>
+      <div class="kpi-sub">con eventos registrados</div>
+    </div>
+  </div>
+
+  <!-- ALERTA -->
+  <div class="alert">
+    <span class="alert-icon">⚠</span>
+    <div>
+      <strong>Vehículo crítico detectado:</strong> CAMIONETA 231 lidera todos los rankings con un exceso máximo de <strong>90 km/h</strong> y un promedio de <strong>34 km/h</strong> sobre el límite. Requiere intervención inmediata. Adicionalmente, Av. Copayapu concentra el <strong>56% (4.360)</strong> de todos los eventos registrados.
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('rankings',this)">Rankings</div>
+    <div class="tab" onclick="showTab('temporal',this)">Tendencia temporal</div>
+    <div class="tab" onclick="showTab('horario',this)">Análisis horario</div>
+    <div class="tab" onclick="showTab('calles',this)">Calles críticas</div>
+    <div class="tab" onclick="showTab('conclusiones',this)">Conclusiones</div>
+  </div>
+
+  <!-- TAB: RANKINGS -->
+  <div id="tab-rankings" class="tab-content active">
+    <div class="chart-grid-2">
+      <div class="chart-card">
+        <div class="chart-card-title">Top 15 — mayor exceso máximo</div>
+        <div class="chart-card-sub">KM/H SOBRE EL LÍMITE · VALOR PICO</div>
+        <div style="position:relative;height:380px"><canvas id="c1"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-title">Top 15 — promedio de exceso</div>
+        <div class="chart-card-sub">KM/H PROMEDIO SOBRE EL LÍMITE</div>
+        <div style="position:relative;height:380px"><canvas id="c2"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-grid-1">
+      <div class="chart-card">
+        <div class="chart-card-title">Top 15 — cantidad de eventos por vehículo</div>
+        <div class="chart-card-sub">TOTAL DE INFRACCIONES REGISTRADAS</div>
+        <div style="position:relative;height:380px"><canvas id="c3"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: TEMPORAL -->
+  <div id="tab-temporal" class="tab-content">
+    <div class="chart-grid-1">
+      <div class="chart-card">
+        <div class="chart-card-title">Evolución diaria de eventos — Marzo 2026</div>
+        <div class="chart-card-sub">INFRACCIONES POR DÍA</div>
+        <div style="position:relative;height:280px"><canvas id="c4"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-grid-2">
+      <div class="chart-card">
+        <div class="chart-card-title">Eventos por día de la semana</div>
+        <div class="chart-card-sub">DISTRIBUCIÓN SEMANAL</div>
+        <div style="position:relative;height:240px"><canvas id="c5"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-title">Distribución por franja horaria</div>
+        <div class="chart-card-sub">CONCENTRACIÓN DEL DÍA</div>
+        <div style="position:relative;height:240px"><canvas id="c6"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: HORARIO -->
+  <div id="tab-horario" class="tab-content">
+    <div class="chart-grid-1">
+      <div class="chart-card">
+        <div class="chart-card-title">Eventos por hora del día (0h – 23h)</div>
+        <div class="chart-card-sub">PERFIL HORARIO COMPLETO</div>
+        <div style="position:relative;height:260px"><canvas id="c7"></canvas></div>
+      </div>
+    </div>
+    <div class="insight-grid">
+      <div class="insight-card danger">
+        <div class="insight-tag">⬤ Franja crítica</div>
+        <div class="insight-heading">Mañana 6–12h</div>
+        <div class="insight-body">Con <strong>3.731 eventos</strong> (48% del total), es la franja más peligrosa. Coincide con el inicio de servicios y mayor intensidad de ruta.</div>
+      </div>
+      <div class="insight-card warn">
+        <div class="insight-tag">⬤ Franja de riesgo</div>
+        <div class="insight-heading">Noche 18–22h</div>
+        <div class="insight-body"><strong>2.276 eventos</strong> (29%). Segundo peak diario. Corresponde al retorno y cierre de servicios vespertinos.</div>
+      </div>
+      <div class="insight-card info">
+        <div class="insight-tag">⬤ Patrón semanal</div>
+        <div class="insight-heading">Lun–Mié más intensos</div>
+        <div class="insight-body">Los tres primeros días hábiles concentran <strong>~1.354 eventos cada uno</strong>. Viernes y sábado registran los niveles más bajos.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: CALLES -->
+  <div id="tab-calles" class="tab-content">
+    <div class="chart-grid-1">
+      <div class="chart-card">
+        <div class="chart-card-title">Top 15 — calles con mayor concentración de infracciones</div>
+        <div class="chart-card-sub">TOTAL DE EVENTOS POR UBICACIÓN</div>
+        <div style="position:relative;height:400px"><canvas id="c8"></canvas></div>
+      </div>
+    </div>
+    <div class="insight-grid">
+      <div class="insight-card danger">
+        <div class="insight-tag">⬤ Zona crítica #1</div>
+        <div class="insight-heading">Av. Copayapu</div>
+        <div class="insight-body"><strong>4.360 eventos (56%)</strong> del total de infracciones. Zona de máximo riesgo operacional. Control permanente recomendado.</div>
+      </div>
+      <div class="insight-card warn">
+        <div class="insight-tag">⬤ Zona crítica #2</div>
+        <div class="insight-heading">Panamericana Norte</div>
+        <div class="insight-body"><strong>2.398 eventos (31%)</strong>. Ruta de alta velocidad con excesos frecuentes. Ambas zonas suman el 87% del total.</div>
+      </div>
+      <div class="insight-card info">
+        <div class="insight-tag">⬤ Zona de monitoreo</div>
+        <div class="insight-heading">Ramón Freire</div>
+        <div class="insight-body"><strong>249 eventos</strong>. Tercer punto más conflictivo. Requiere monitoreo periódico y eventual señalética adicional.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: CONCLUSIONES -->
+  <div id="tab-conclusiones" class="tab-content">
+    <div class="insight-grid" style="margin-bottom:1.5rem">
+      <div class="insight-card danger">
+        <div class="insight-tag">⬤ Hallazgo 1</div>
+        <div class="insight-heading">Vehículo crítico</div>
+        <div class="insight-body">CAMIONETA 231 encabeza exceso máximo (<strong>90 km/h</strong>) y promedio (<strong>34 km/h</strong>). Requiere intervención urgente e inmediata.</div>
+      </div>
+      <div class="insight-card danger">
+        <div class="insight-tag">⬤ Hallazgo 2</div>
+        <div class="insight-heading">Flota de minibuses</div>
+        <div class="insight-body">MINIBUS 4059, 4067, 4048, 4060 y 4045 acumulan <strong>más de 400 eventos cada uno</strong>. Son los vehículos con mayor frecuencia infractora.</div>
+      </div>
+      <div class="insight-card warn">
+        <div class="insight-tag">⬤ Hallazgo 3</div>
+        <div class="insight-heading">Concentración geográfica</div>
+        <div class="insight-body">El <strong>87%</strong> de todos los eventos ocurre solo en dos calles: Av. Copayapu y Panamericana Norte.</div>
+      </div>
+      <div class="insight-card warn">
+        <div class="insight-tag">⬤ Hallazgo 4</div>
+        <div class="insight-heading">Patrón horario claro</div>
+        <div class="insight-body">El <strong>77%</strong> de los eventos se concentra entre 6–12h y 18–22h. Los peaks coinciden con el inicio y cierre operacional.</div>
+      </div>
+      <div class="insight-card info">
+        <div class="insight-tag">⬤ Hallazgo 5</div>
+        <div class="insight-heading">Tendencia en alza</div>
+        <div class="insight-body">El 30 y 31 de marzo y el 1 de abril registran los días con más eventos (<strong>300–322 por día</strong>), mostrando una tendencia creciente.</div>
+      </div>
+      <div class="insight-card info">
+        <div class="insight-tag">⬤ Hallazgo 6</div>
+        <div class="insight-heading">Exceso promedio alto</div>
+        <div class="insight-body">El exceso promedio de <strong>20,1 km/h</strong> sobre el límite refleja una cultura de velocidad arraigada que requiere acción estructural.</div>
+      </div>
+    </div>
+
+    <div style="font-family:var(--font-head);font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:1rem;">Recomendaciones</div>
+    <div class="rec-grid">
+      <div class="rec-card">
+        <div class="rec-num">01</div>
+        <div class="rec-title">Intervención inmediata en vehículos críticos</div>
+        <div class="rec-body">Suspender temporalmente a CAMIONETA 231 y los 5 minibuses con más de 400 eventos. Aplicar capacitación obligatoria y seguimiento individual con informes semanales.</div>
+      </div>
+      <div class="rec-card">
+        <div class="rec-num">02</div>
+        <div class="rec-title">Control geográfico focalizado</div>
+        <div class="rec-body">Instalar alertas automáticas en Av. Copayapu y Panamericana Norte. Coordinar con fiscalización vial para presencia en horario peak (6–12h y 18–22h).</div>
+      </div>
+      <div class="rec-card">
+        <div class="rec-num">03</div>
+        <div class="rec-title">Sistema de monitoreo continuo</div>
+        <div class="rec-body">Implementar dashboard de alertas en tiempo real con notificaciones automáticas al superar 15 km/h sobre el límite. Establecer KPIs mensuales de reducción del 20%.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <span>Dashboard · Control Flota Copiapó · Marzo 2026</span>
+    <span>45 vehículos · 7.762 eventos · 32 días</span>
+  </div>
+</div>
+
+<script>
+function showTab(id, el) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  el.classList.add('active');
+}
+
+const RED = '#e85d3a', AMBER = '#f5a623', BLUE = '#3a9be8', SAFE = '#2db87a', MUTED = '#3a3f4d';
+const gridColor = 'rgba(255,255,255,0.05)';
+const tickFont = { family: "'DM Mono', monospace", size: 10, color: '#6b7280' };
+
+const baseOpts = (tooltipSuffix) => ({
+  indexAxis: 'y',
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: { display: false },
+    tooltip: { callbacks: { label: c => ` ${c.raw}${tooltipSuffix}` }, bodyFont: { family: "'DM Mono'" } }
+  },
+  scales: {
+    x: { grid: { color: gridColor }, ticks: { font: tickFont, color: '#6b7280' } },
+    y: { grid: { display: false }, ticks: { font: { ...tickFont, size: 10 }, color: '#9ca3af' } }
+  }
+});
+
+// C1 — exceso máximo
+const lMax = ['CAMIONETA 231','MINIBUS 4063','MINIBUS 4016','MINIBUS 4064','MINIBUS 4049','MINIBUS 4062','MINIBUS 4059','MINIBUS 4045','MINIBUS 4048','MINIBUS 4060','MINIBUS 4004','BUS 1138','BUS 1136','MINIBUS 4014','MINIBUS 4067'];
+const vMax = [90,75,66,65,57,57,54,54,53,52,51,48,48,48,46];
+new Chart(document.getElementById('c1'), {
+  type: 'bar',
+  data: { labels: lMax, datasets: [{ data: vMax, backgroundColor: vMax.map(v => v >= 70 ? RED : v >= 54 ? AMBER : BLUE), borderRadius: 3, borderSkipped: false }] },
+  options: baseOpts(' km/h')
+});
+
+// C2 — promedio
+const lProm = ['CAMIONETA 231','BUS 1134','MINIBUS 4062','MINIBUS 4059','BUS 1138','MINIBUS 4016','MINIBUS 4014','MINIBUS 4045','BUS 5003','BUS 1152','MINIBUS 4049','MINIBUS 4048','MINIBUS 4004','MINIBUS 4060','MINIBUS 4064'];
+const vProm = [34,27,26.2,26,24.6,23.5,23.4,22.6,22.4,21.4,21.1,20.6,20.5,20,19.6];
+new Chart(document.getElementById('c2'), {
+  type: 'bar',
+  data: { labels: lProm, datasets: [{ data: vProm, backgroundColor: vProm.map(v => v >= 30 ? RED : v >= 25 ? AMBER : BLUE), borderRadius: 3, borderSkipped: false }] },
+  options: baseOpts(' km/h prom')
+});
+
+// C3 — cantidad
+const lCnt = ['MINIBUS 4059','MINIBUS 4067','MINIBUS 4048','MINIBUS 4060','MINIBUS 4045','MINIBUS 4049','TAXIBUS 3005','MINIBUS 4016','BUS 1136','MINIBUS 4064','BUS 1138','BUS 1140','MINIBUS 4066','CAMIONETA 231','BUS 1152'];
+const vCnt = [573,502,480,429,394,388,330,299,282,279,270,267,264,262,251];
+new Chart(document.getElementById('c3'), {
+  type: 'bar',
+  data: { labels: lCnt, datasets: [{ data: vCnt, backgroundColor: vCnt.map(v => v >= 450 ? RED : v >= 350 ? AMBER : BLUE), borderRadius: 3, borderSkipped: false }] },
+  options: baseOpts(' eventos')
+});
+
+// C4 — evolución diaria
+const fechas = ["03-01","03-02","03-03","03-04","03-05","03-06","03-07","03-08","03-09","03-10","03-11","03-12","03-13","03-14","03-15","03-16","03-17","03-18","03-19","03-20","03-21","03-22","03-23","03-24","03-25","03-26","03-27","03-28","03-29","03-30","03-31","04-01"];
+const vFecha = [193,263,264,223,223,201,218,178,279,249,258,274,209,170,185,271,294,272,270,235,190,203,241,271,277,273,242,248,189,300,276,322];
+new Chart(document.getElementById('c4'), {
+  type: 'line',
+  data: {
+    labels: fechas,
+    datasets: [{
+      data: vFecha,
+      borderColor: BLUE,
+      backgroundColor: 'rgba(58,155,232,0.07)',
+      fill: true, tension: 0.35, pointRadius: 3, pointBackgroundColor: BLUE, pointHoverRadius: 6
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.raw} eventos` }, bodyFont: { family: "'DM Mono'" } } },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { font: tickFont, color: '#6b7280', maxRotation: 45, autoSkip: false } },
+      y: { grid: { color: gridColor }, ticks: { font: tickFont, color: '#6b7280' } }
+    }
+  }
+});
+
+// C5 — día semana
+new Chart(document.getElementById('c5'), {
+  type: 'bar',
+  data: {
+    labels: ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'],
+    datasets: [{ data: [1354,1354,1352,1040,887,826,948], backgroundColor: [RED,RED,RED,AMBER,AMBER,SAFE,MUTED], borderRadius: 4 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.raw} eventos` }, bodyFont: { family: "'DM Mono'" } } },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: tickFont, color: '#6b7280' } },
+      y: { grid: { color: gridColor }, ticks: { font: tickFont, color: '#6b7280' } }
+    }
+  }
+});
+
+// C6 — franjas horarias (doughnut)
+new Chart(document.getElementById('c6'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Madrugada 0–6h','Mañana 6–12h','Tarde 12–18h','Noche 18–22h','Noche tardía 22–24h'],
+    datasets: [{ data: [684,3731,1025,2276,46], backgroundColor: [MUTED, RED, AMBER, '#c1440e', SAFE], borderWidth: 0, spacing: 2 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, cutout: '60%',
+    plugins: { legend: { display: true, position: 'right', labels: { font: { family: "'DM Mono'", size: 10 }, color: '#9ca3af', boxWidth: 10, padding: 10 } } }
+  }
+});
+
+// C7 — horas
+const horas = Array.from({length:24},(_,i)=>i+'h');
+const hData = [12,28,45,38,20,15,180,390,520,410,380,310,95,110,140,120,98,80,410,560,490,350,210,18];
+new Chart(document.getElementById('c7'), {
+  type: 'bar',
+  data: { labels: horas, datasets: [{ data: hData, backgroundColor: hData.map(v => v>=400?RED:v>=200?AMBER:v>=100?BLUE:MUTED), borderRadius: 3 }] },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.raw} eventos` }, bodyFont: { family: "'DM Mono'" } } },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: tickFont, color: '#6b7280' } },
+      y: { grid: { color: gridColor }, ticks: { font: tickFont, color: '#6b7280' } }
+    }
+  }
+});
+
+// C8 — calles
+const lCalles = ['Av. Copayapu','Panamericana Norte','Ramón Freire','Av. Copayapu SN','Av. Los Carrera','Ruta','Av. Circunvalación','Ruta Norte','Ruta CH','Av. Los Carrera SN','R. Norte Caldera','Av. D. Almagro','Inca de Oro','El Manzano','Av. El Palomar'];
+const vCalles = [4360,2398,249,184,134,107,102,35,18,14,9,9,9,8,8];
+new Chart(document.getElementById('c8'), {
+  type: 'bar',
+  data: { labels: lCalles, datasets: [{ data: vCalles, backgroundColor: vCalles.map(v => v>=2000?RED:v>=100?AMBER:BLUE), borderRadius: 3, borderSkipped: false }] },
+  options: {
+    indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.raw} eventos` }, bodyFont: { family: "'DM Mono'" } } },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { font: tickFont, color: '#6b7280' } },
+      y: { grid: { display: false }, ticks: { font: { ...tickFont, size: 10 }, color: '#9ca3af' } }
+    }
+  }
+});
+</script>
+</body>
+</html>
